@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Events — StreamFusion Popout</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --tw:#9146ff;--yt:#ff0000;--kk:#53fc18;
+  --bg:#0a0a0b;--surface:#111113;--card:#18181b;--border:#2a2a2f;
+  --text:#e4e4e7;--muted:#71717a;--dim:#3f3f46;
+  --f-sans:'IBM Plex Sans',sans-serif;--f-mono:'IBM Plex Mono',monospace;
+  --gold:#f59e0b;--purple:#b197fc;--blue:#60a5fa;
+}
+body.transparent-mode{--bg:transparent;--surface:transparent;--card:transparent;--border:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+body{font-family:var(--f-sans);color:var(--text);display:flex;flex-direction:column}
+
+.totals{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  border-bottom:1px solid var(--border);flex-shrink:0;background:var(--surface);
+}
+.total{padding:10px 12px;text-align:center;border-right:1px solid var(--border)}
+.total:last-child{border-right:none}
+.t-label{font-family:var(--f-mono);font-size:9px;color:var(--muted);letter-spacing:.8px;margin-bottom:3px}
+.t-val{font-family:var(--f-mono);font-size:17px;font-weight:500}
+.val-gold{color:var(--gold)}
+.val-purple{color:var(--purple)}
+.val-blue{color:var(--blue)}
+
+.bar{
+  padding:6px 12px;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:8px;flex-shrink:0;
+}
+.bar-title{font-family:var(--f-mono);font-size:11px;color:var(--muted);flex:1}
+.filter-pills{display:flex;gap:4px}
+.pill{font-family:var(--f-mono);font-size:10px;padding:2px 8px;border-radius:20px;border:1px solid transparent;background:transparent;cursor:pointer;transition:all .15s;color:var(--dim)}
+.pill.active-all{border-color:rgba(255,255,255,.2);color:#fff}
+.pill.tw-pill.active{border-color:rgba(145,70,255,.5);color:var(--tw);background:rgba(145,70,255,.1)}
+.pill.yt-pill.active{border-color:rgba(255,0,0,.4);color:#ff8080;background:rgba(255,0,0,.08)}
+.pill.kk-pill.active{border-color:rgba(83,252,24,.4);color:#8aff5c;background:rgba(83,252,24,.08)}
+.pill:not(.active):not(.active-all):hover{color:var(--muted)}
+
+.status-dots{display:flex;gap:6px}
+.sdot{width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.sdot.live{background:#4ade80;animation:pulse .9s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.list{flex:1;overflow-y:auto;min-height:0}
+.list::-webkit-scrollbar{width:3px}
+.list::-webkit-scrollbar-thumb{background:var(--dim);border-radius:2px}
+
+.ev{
+  padding:10px 12px;display:flex;gap:10px;align-items:center;
+  border-bottom:1px solid rgba(255,255,255,.04);transition:background .1s;
+}
+.ev:hover{background:rgba(255,255,255,.02)}
+.ev.hide{display:none}
+
+@keyframes ev-in{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.ev.fresh{animation:ev-in .25s ease-out}
+
+.ev-icon{
+  width:36px;height:36px;border-radius:10px;display:flex;align-items:center;
+  justify-content:center;font-size:16px;flex-shrink:0;
+}
+.icon-gift{background:rgba(145,70,255,.12);border:1px solid rgba(145,70,255,.25)}
+.icon-donate{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25)}
+.icon-sub{background:rgba(96,165,250,.1);border:1px solid rgba(96,165,250,.25)}
+.icon-cheer{background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.25)}
+.icon-member{background:rgba(255,0,0,.1);border:1px solid rgba(255,0,0,.25)}
+.icon-follow{background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.2)}
+
+.ev-info{flex:1;min-width:0}
+.ev-title{font-size:13px;color:var(--text);margin-bottom:1px}
+.ev-title b{font-weight:500}
+.ev-meta{font-family:var(--f-mono);font-size:10px;color:var(--muted)}
+.ev-amount{font-family:var(--f-mono);font-size:15px;font-weight:500;flex-shrink:0}
+.val-purple-t{color:var(--purple)}
+.val-gold-t{color:var(--gold)}
+.val-blue-t{color:var(--blue)}
+
+.empty{display:flex;align-items:center;justify-content:center;height:100%;color:var(--muted);font-family:var(--f-mono);font-size:11px;text-align:center;padding:16px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<div class="totals">
+  <div class="total">
+    <div class="t-label">DONATIONS</div>
+    <div class="t-val val-gold" id="t-donations">$0</div>
+  </div>
+  <div class="total">
+    <div class="t-label">GIFTED SUBS</div>
+    <div class="t-val val-purple" id="t-gifts">0</div>
+  </div>
+  <div class="total">
+    <div class="t-label">NEW SUBS</div>
+    <div class="t-val val-blue" id="t-subs">0</div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="bar-title">⚡ subs · gifts · donations</div>
+  <div class="filter-pills">
+    <button class="pill active-all" id="pill-all" onclick="setFilter('all')">ALL</button>
+    <button class="pill tw-pill" id="pill-tw" onclick="setFilter('tw')">TW</button>
+    <button class="pill yt-pill" id="pill-yt" onclick="setFilter('yt')">YT</button>
+    <button class="pill kk-pill" id="pill-kk" onclick="setFilter('kk')">KK</button>
+  </div>
+  <div class="status-dots">
+    <div class="sdot" id="dot-tw" title="Twitch"></div>
+    <div class="sdot" id="dot-yt" title="YouTube"></div>
+    <div class="sdot" id="dot-kk" title="Kick"></div>
+  </div>
+</div>
+
+<div class="list" id="list"><div class="empty">Waiting for events…<br>Subs, gifted subs and donations will appear here.</div></div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const tw = params.get('tw');
+const yt = params.get('yt');
+const kk = params.get('kk');
+if(params.get('transparent')==='1') document.body.classList.add('transparent-mode');
+
+let filter = 'all';
+let donations=0, gifts=0, subs=0;
+const listEl = document.getElementById('list');
+
+function setFilter(f){
+  filter = f;
+  document.getElementById('pill-all').className='pill'+(f==='all'?' active-all':'');
+  ['tw','yt','kk'].forEach(p=>{ document.getElementById('pill-'+p).className=`pill ${p}-pill`+(f===p?' active':''); });
+  listEl.querySelectorAll('.ev').forEach(el=>{ el.classList.toggle('hide', f!=='all' && el.dataset.platform!==f); });
+}
+
+function setDot(p,on){ document.getElementById('dot-'+p).classList.toggle('live',on); }
+function escHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function updateTotals(){
+  document.getElementById('t-donations').textContent='$'+donations.toLocaleString();
+  document.getElementById('t-gifts').textContent=gifts;
+  document.getElementById('t-subs').textContent=subs;
+}
+
+function addEvent(data){
+  const hadEmpty = listEl.querySelector('.empty');
+  if(hadEmpty) listEl.innerHTML='';
+
+  const icons={gift:'🎁',donate:'💰',sub:'⭐',cheer:'💎',member:'❤️',follow:'➕'};
+  const iconCls={gift:'icon-gift',donate:'icon-donate',sub:'icon-sub',cheer:'icon-cheer',member:'icon-member',follow:'icon-follow'};
+  const pfColors={tw:'#b197fc',yt:'#ff8080',kk:'#8aff5c'};
+  const pfNames={tw:'Twitch',yt:'YouTube',kk:'Kick'};
+  const amtColors={gift:'val-purple-t',donate:'val-gold-t',sub:'val-blue-t',cheer:'val-purple-t',member:'val-red-t',follow:''};
+
+  const now=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:true});
+
+  const el=document.createElement('div');
+  el.className='ev fresh'+(filter!=='all'&&data.platform!==filter?' hide':'');
+  el.dataset.platform=data.platform;
+  el.innerHTML=`<div class="ev-icon ${iconCls[data.type]||'icon-sub'}">${icons[data.type]||'⭐'}</div>
+    <div class="ev-info">
+      <div class="ev-title"><b style="color:${pfColors[data.platform]}">${escHtml(data.username)}</b> ${escHtml(data.action)}</div>
+      <div class="ev-meta">${pfNames[data.platform]} · ${now}</div>
+    </div>
+    ${data.amount?`<div class="ev-amount ${amtColors[data.type]||''}">${escHtml(data.amount)}</div>`:''}`;
+
+  listEl.insertBefore(el, listEl.firstChild);
+  if(listEl.children.length>200) listEl.removeChild(listEl.lastChild);
+}
+
+// TWITCH events
+if(tw){
+  const ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen=()=>{
+    ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');
+    ws.send('PASS oauth:junk');
+    ws.send('NICK justinfan'+Math.floor(Math.random()*99999));
+    ws.send('JOIN #'+tw.toLowerCase());
+  };
+  ws.onmessage=(e)=>{
+    e.data.split('\r\n').forEach(line=>{
+      if(!line) return;
+      if(line.startsWith('PING')){ ws.send('PONG :tmi.twitch.tv'); return; }
+      if(line.includes(' JOIN #')) setDot('tw',true);
+      if(line.includes('USERNOTICE')){
+        const tagStr=line.startsWith('@')?line.slice(1,line.indexOf(' ')):'';
+        const tags={};
+        tagStr.split(';').forEach(t=>{ const[k,v]=t.split('='); if(k) tags[k]=v||''; });
+        const msgType=tags['msg-id'];
+        const username=tags['display-name']||'user';
+        if(['sub','resub'].includes(msgType)){
+          subs++; updateTotals();
+          const months=tags['msg-param-cumulative-months']||'1';
+          const tier=(tags['msg-param-sub-plan']||'1000').replace('Prime','Prime').replace('1000','1').replace('2000','2').replace('3000','3');
+          addEvent({platform:'tw',type:'sub',username,action:`subscribed (${months} mo)`,amount:'T'+tier});
+        }
+        if(['subgift','anonsubgift'].includes(msgType)){
+          gifts++; updateTotals();
+          const recipient=tags['msg-param-recipient-display-name']||'user';
+          addEvent({platform:'tw',type:'gift',username,action:`gifted a sub to ${recipient}`,amount:'x1'});
+        }
+        if(msgType==='submysterygift'){
+          const count=parseInt(tags['msg-param-mass-gift-count']||'1');
+          gifts+=count; updateTotals();
+          addEvent({platform:'tw',type:'gift',username,action:`gifted ${count} subs`,amount:'x'+count});
+        }
+      }
+    });
+  };
+  ws.onerror=()=>setDot('tw',false);
+}
+
+// KICK events
+if(kk){
+  (async()=>{
+    try{
+      const res=await fetch(`https://kick.com/api/v1/channels/${kk.toLowerCase()}`);
+      const data=await res.json();
+      const room_id=data.chatroom?.id;
+      if(!room_id) throw new Error();
+      setDot('kk',true);
+      const ws=new WebSocket('wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679?protocol=7&client=js&version=7.4.0&flash=false');
+      ws.onopen=()=>{ ws.send(JSON.stringify({event:'pusher:subscribe',data:{auth:'',channel:`chatrooms.${room_id}.v2`}})); };
+      ws.onmessage=(e)=>{
+        try{
+          const msg=JSON.parse(e.data);
+          if(msg.event==='App\\Events\\SubscriptionEvent'){
+            const d=JSON.parse(msg.data||'{}');
+            subs++; updateTotals();
+            addEvent({platform:'kk',type:'sub',username:d.username||'user',action:'subscribed',amount:''});
+          }
+          if(msg.event==='App\\Events\\GiftedSubscriptionsEvent'){
+            const d=JSON.parse(msg.data||'{}');
+            const count=d.gifted_usernames?.length||1;
+            gifts+=count; updateTotals();
+            addEvent({platform:'kk',type:'gift',username:d.gifter_username||'Anonymous',action:`gifted ${count} subs`,amount:'x'+count});
+          }
+        }catch(err){}
+      };
+    }catch(e){ setDot('kk',false); }
+  })();
+}
+
+// Listen from main hub via storage
+window.addEventListener('storage',e=>{
+  if(e.key==='sf_events'&&e.newValue){
+    try{
+      const p=JSON.parse(e.newValue);
+      if(p.type==='event') addEvent(p.data);
+    }catch(x){}
+  }
+});
+
+window.addEventListener('message',e=>{
+  if(e.data?.type==='sfEvent') addEvent(e.data.data);
+});
+</script>
+</body>
+</html>
